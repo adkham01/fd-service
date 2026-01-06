@@ -1,0 +1,42 @@
+{{define "comment"}}
+<li class="comment-item">
+    <div class="comment-header">
+        <img src="{{.Comment.ProfileImageURL}}" class="profile-image small">
+
+        <div class="comment-info">
+            <a href="/users/{{.Comment.Username}}" class="user-link">
+                <span class="display-name">{{.Comment.DisplayName}}</span>
+                <span class="username">@{{.Comment.Username}}</span>
+            </a>
+            <span class="comment-date">
+        {{.Comment.CreatedAt.Format "Jan 02, 2006 15:04"}}
+      </span>
+        </div>
+    </div>
+
+    <div class="comment-content">
+        <p>{{.Comment.Content}}</p>
+    </div>
+
+    {{if .IsAuthenticated}}
+    <div class="comment-actions">
+        <button class="reply-button">Reply</button>
+    </div>
+
+    <form action="/comment/add" method="POST" class="reply-form" style="display:none;">
+        <input type="hidden" name="update_id" value="{{.UpdateID}}">
+        <input type="hidden" name="parent_id" value="{{.Comment.ID}}">
+        <textarea name="content" rows="2" required></textarea>
+        <button type="submit">Reply</button>
+    </form>
+    {{end}}
+
+    {{if .Comment.Replies}}
+    <ul class="replies-list">
+        {{range .Comment.Replies}}
+        {{template "comment" (commentContext $.Root .)}}
+        {{end}}
+    </ul>
+    {{end}}
+</li>
+{{end}}
