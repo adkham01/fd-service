@@ -698,23 +698,3 @@ textarea {
     background-color: #fcf8e3;
     border-color: #faebcc;
 }
-
-.site-footer {
-    background: white;
-    border-top: 1px solid #e5e7eb;
-    margin-top: 4rem;
-}
-
-.footer-content {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 2rem 0;
-    font-size: 0.9rem;
-}
-
-.footer-links a {
-    margin-left: 1rem;
-    color: #6b7280;
-    text-decoration: none;
-}

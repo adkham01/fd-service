@@ -1,17 +1,35 @@
-{{define "title"}}Edit Aspiration Update · Goals{{end}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Aspiration Update - goals</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="content-wrapper">
+        <header>
+            <nav>
+                <div class="logo">
+                    <a href="/" class="logo-link">goals (beta)</a>
+                </div>
+                <div class="auth-buttons">
+                    <a href="/profile" class="profile-button">Back to Profile</a>
+                    <a href="/auth/logout" class="logout-button">Logout</a>
+                </div>
+            </nav>
+        </header>
 
-{{define "content"}}
-<section class="edit-aspiration">
-    <h2>Edit Aspiration Update</h2>
+        <main>
+            <h2>Edit Aspiration Update</h2>
+            <form action="/aspiration-update" method="POST">
+                <input type="hidden" name="update_id" value="{{.UpdateID}}">
+                <textarea name="content" rows="4" required>{{.Content}}</textarea>
+                <button type="submit">Update</button>
+            </form>
+        </main>
+    </div>
 
-    <form action="/aspiration-update" method="POST" class="aspiration-form">
-        <input type="hidden" name="update_id" value="{{.UpdateID}}">
-
-        <label for="content">Update your aspiration:</label>
-        <textarea id="content" name="content" rows="4" required>{{.Content}}</textarea>
-
-        <button type="submit">Update</button>
-    </form>
-    {{template "page/partials/comment.html" .}}
-</section>
-{{end}}
+    <script src="/static/js/main.js"></script>
+</body>
+</html>
