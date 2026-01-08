@@ -1,14 +1,19 @@
 name: build-and-deploy
+
 on:
   push:
     branches:
       - workshop
   pull_request:
     branches:
-      - master
+      - main
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./fem-fd-service
     steps:
       - uses: actions/checkout@v4
       - run: make build-image
