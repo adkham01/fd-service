@@ -1,10 +1,11 @@
 name: build-and-deploy
-
 on:
+  push:
+    branches:
+      - workshop
   pull_request:
     branches:
-      - main
-
+      - master
 jobs:
   build:
     runs-on: ubuntu-latest
