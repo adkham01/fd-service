@@ -2,6 +2,7 @@
 
 # IDE-specific files
 .vscode/
+.idea
 
 # OS-specific files
 .DS_Store
@@ -31,7 +32,7 @@ go.work
 go.work.sum
 
 # env file
-.env
+fem-fd-service/.env
 
 # Logs
 *.log
