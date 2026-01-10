@@ -31,7 +31,7 @@ build-image-login:
 		--password-stdin \
 		$(AWS_ECR_DOMAIN)
 
-build-image-push: build-image-login build-image  # ← Add build-image dependency
+build-image-push: build-image-login build-image
 	docker image push $(BUILD_IMAGE):$(GIT_SHA)
 
 build-image-pull: build-image-login
