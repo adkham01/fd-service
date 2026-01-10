@@ -32,7 +32,6 @@ build-image-login:
 
 build-image-push: build-image-login
 	docker image push $(BUILD_IMAGE):$(GIT_SHA)
-	docker image push $(BUILD_IMAGE):$(BUILD_TAG_VAL)
 
 build-image-pull: build-image-login
 	docker image pull $(BUILD_IMAGE):$(GIT_SHA)
