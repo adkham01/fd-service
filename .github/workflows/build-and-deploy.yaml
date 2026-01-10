@@ -17,3 +17,6 @@ jobs:
           AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: make build-image-push
+
+# I am adding this in for now, but it's unnecessary.'
+# I hope to remove it in the future.
