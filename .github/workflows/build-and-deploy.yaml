@@ -14,9 +14,9 @@ jobs:
         working-directory: ./fem-fd-service
     steps:
       - uses: actions/checkout@v4
-      - env:
+      - name: Build and push Docker image
+        env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-
         run: make build-image-push
