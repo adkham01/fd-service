@@ -32,7 +32,7 @@ go.work
 go.work.sum
 
 # env file
-fem-fd-service/.env
+.env
 
 # Logs
 *.log

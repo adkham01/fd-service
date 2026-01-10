@@ -4,7 +4,7 @@ AWS_DEFAULT_REGION := us-east-1
 AWS_ECR_DOMAIN := $(AWS_ACCOUNT_ID).dkr.ecr.$(AWS_DEFAULT_REGION).amazonaws.com
 GIT_SHA := $(shell git rev-parse HEAD)
 BUILD_IMAGE := $(AWS_ECR_DOMAIN)/fd-service
-BUILD_TAG_VAL := $(if $(BUILD_TAG),$(BUILD_TAG),latest)
+BUILD_TAG := $(if $(BUILD_TAG),$(BUILD_TAG),latest)
 DOCKERIZE_HOST := $(shell echo "$(GOOSE_DBSTRING)" | cut -d "@" -f 2 | cut -d ":" -f 1)
 DOCKERIZE_URL := tcp://$(if $(DOCKERIZE_HOST),$(DOCKERIZE_HOST):5432,localhost:5432)
 
@@ -28,23 +28,23 @@ build-image:
 build-image-login:
 	aws ecr get-login-password --region $(AWS_DEFAULT_REGION) | docker login \
 		--username AWS \
-		--password-stdin $(AWS_ECR_DOMAIN)
+		--password-stdin \
+		$(AWS_ECR_DOMAIN)
 
 build-image-push: build-image-login
 	docker image push $(BUILD_IMAGE):$(GIT_SHA)
-	docker image push $(BUILD_IMAGE):$(BUILD_TAG_VAL)
 
 build-image-pull: build-image-login
 	docker image pull $(BUILD_IMAGE):$(GIT_SHA)
-	
+
 build-image-migrate:
 	docker container run \
 		--entrypoint "dockerize" \
 		--network "host" \
 		--rm \
 		$(BUILD_IMAGE):$(GIT_SHA) \
-		--timeout 30s \
-		--wait \
+		-timeout 30s \
+		-wait \
 		$(DOCKERIZE_URL)
 	docker container run \
 		--entrypoint "goose" \
@@ -72,14 +72,20 @@ build-image-migrate:
 		-dir $(MIGRATION_DIR) up
 
 build-image-promote:
-	docker image tag $(BUILD_IMAGE):$(GIT_SHA) $(BUILD_IMAGE):$(BUILD_TAG_VAL)
-	docker image push $(BUILD_IMAGE):$(BUILD_TAG_VAL)
+	docker image tag $(BUILD_IMAGE):$(GIT_SHA) $(BUILD_IMAGE):$(BUILD_TAG)
+	docker image push $(BUILD_IMAGE):$(BUILD_TAG)
 
 down:
 	docker compose down --remove-orphans --volumes
 
-up:
+up: down
 	docker compose up --detach
+
+deploy:
+	AWS_ACCOUNT_ID=$(AWS_ACCOUNT_ID) \
+	AWS_DEFAULT_REGION=$(AWS_DEFAULT_REGION) \
+	AWS_ECR_DOMAIN=$(AWS_ECR_DOMAIN) \
+	./deploy.sh
 
 migrate:
 	goose -dir "$(MIGRATION_DIR)" up
