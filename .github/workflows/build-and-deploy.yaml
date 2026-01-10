@@ -12,7 +12,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - env:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Cache Docker layers
+        uses: actions/cache@v3
+        with:
+          path: /tmp/.buildx-cache
+          key: ${{ runner.os }}-buildx-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-buildx-
+
+      - name: Pull latest image for caching
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          # Login to Amazon ECR
+          aws ecr get-login-password --region us-east-1 | docker login \
+          --username AWS --password-stdin public.ecr.aws $AWS_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com
+          
+          # Try to pull the latest image for caching
+          docker pull public.ecr.aws/$AWS_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/fd-service-us-east-1:latest || true
+
+      - name: Build and push Docker image
+        env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
