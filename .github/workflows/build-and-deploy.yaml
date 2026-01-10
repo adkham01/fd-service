@@ -3,7 +3,8 @@ name: build-and-deploy
 on:
   pull_request:
   push:
-    branches: [main, workshop]
+    branches:
+      - workshop
 
 jobs:
   build:
