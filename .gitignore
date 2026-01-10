@@ -2,7 +2,7 @@
 
 # IDE-specific files
 .vscode/
-.idea
+*.idea
 
 # OS-specific files
 .DS_Store
