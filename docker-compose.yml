@@ -3,7 +3,7 @@ services:
     image: postgres:alpine
     environment:
       POSTGRES_PASSWORD: password 
-    # network_mode: host
+    network_mode: host
     ports:
       - "5432:5432"
     volumes:
