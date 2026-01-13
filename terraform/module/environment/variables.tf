@@ -1,0 +1,9 @@
+variable "bastion_ingress" {
+  default     = []
+  description = "CIDR blocks for bastion ingres"
+  type        = list(string)
+}
+variable "name" {
+  description = "Name of the cloud environment"
+  type = string
+}
