@@ -132,12 +132,3 @@ deploy job are steps 3 and 5 of the
 | `.github/workflows/` | CI that builds, pushes, and migration-tests the image |
 | `docs/fd-service.md` | Scope, architecture, routes, data model, and deployment |
 | `docs/development-plan.md` | Known issues and planned steps |
-
-## Credits
-
-The application code is from the Frontend Masters course
-[Fullstack Deployment: From Containers to Production AWS](https://frontendmasters.com/courses/fullstack-deployment)
-from the repository
-[ALT-F4-LLC/fem-fd-service](https://github.com/ALT-F4-LLC/fem-fd-service).
-The course's original README states that the code is proprietary and all rights
-are reserved.
