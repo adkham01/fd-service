@@ -1,0 +1,28 @@
+{{define "header"}}
+<header class="site-header">
+    <div class="header-inner">
+        <a class="brand" href="/" aria-label="Goals Hub, home">
+            <svg class="brand-mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false">
+                <circle cx="16" cy="16" r="14" fill="currentColor" opacity=".16"/>
+                <circle cx="16" cy="16" r="9" fill="none" stroke="currentColor" stroke-width="3"/>
+                <circle cx="16" cy="16" r="3.5" fill="currentColor"/>
+            </svg>
+            <span class="brand-name">Goals Hub</span>
+        </a>
+        <nav class="nav" aria-label="Main">
+            <a class="nav-link" href="/browse">Community</a>
+            {{if .Viewer}}
+            <a class="nav-profile" href="/profile">
+                {{avatar .Viewer.ProfileImageURL .Viewer.Name "sm"}}
+                <span class="nav-profile-name">{{.Viewer.Name}}</span>
+            </a>
+            <form class="nav-form" action="/auth/logout" method="post">
+                <button class="btn btn-ghost btn-sm" type="submit">Sign out</button>
+            </form>
+            {{else}}
+            {{template "google_button" (dict "Label" "Sign in with Google" "Small" true)}}
+            {{end}}
+        </nav>
+    </div>
+</header>
+{{end}}

@@ -15,9 +15,15 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, page
 	}
 }
 
-// fail shows the error page with a message that is safe to show to anyone.
+// fail shows the error page with a message that is safe to show to anyone. It doesn't query
+// the database: it shows the signed-in user only if an earlier step already loaded them.
 func (s *server) fail(w http.ResponseWriter, r *http.Request, status int, message string) {
+	base := Base{Title: http.StatusText(status)}
+	if u, ok := userFrom(r); ok {
+		base.Viewer = &u
+	}
 	s.render(w, r, status, "error", errorView{
+		Base:      base,
 		Status:    status,
 		Heading:   http.StatusText(status),
 		Message:   message,

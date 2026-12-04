@@ -60,3 +60,17 @@ func TestParsePage(t *testing.T) {
 		}
 	}
 }
+
+func TestPagerNeighbours(t *testing.T) {
+	first := model.NewPager(1, 5, 12)
+	if first.HasPrev() || !first.HasNext() || first.Next() != 2 {
+		t.Errorf("first page: HasPrev=%v HasNext=%v Next=%d", first.HasPrev(), first.HasNext(), first.Next())
+	}
+	last := model.NewPager(3, 5, 12)
+	if !last.HasPrev() || last.HasNext() || last.Prev() != 2 {
+		t.Errorf("last page: HasPrev=%v HasNext=%v Prev=%d", last.HasPrev(), last.HasNext(), last.Prev())
+	}
+	if only := model.NewPager(1, 5, 0); only.HasPrev() || only.HasNext() {
+		t.Error("an empty list has no neighbouring pages")
+	}
+}

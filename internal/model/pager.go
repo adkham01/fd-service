@@ -30,6 +30,14 @@ func (p Pager) TotalPages() int {
 	return (p.Total + p.PerPage - 1) / p.PerPage
 }
 
+// HasPrev and HasNext report whether there is a page before or after this one.
+func (p Pager) HasPrev() bool { return p.Page > 1 }
+func (p Pager) HasNext() bool { return p.Page < p.TotalPages() }
+
+// Prev and Next are the numbers of the neighbouring pages.
+func (p Pager) Prev() int { return p.Page - 1 }
+func (p Pager) Next() int { return p.Page + 1 }
+
 // Offset returns how many items come before the current page.
 func (p Pager) Offset() int { return (p.Page - 1) * p.PerPage }
 

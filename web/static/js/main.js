@@ -1,109 +1,103 @@
-document.addEventListener('DOMContentLoaded', function() {
-    const cheerButtons = document.querySelectorAll('.cheer-button');
-    
-    cheerButtons.forEach(button => {
-        button.addEventListener('click', function() {
-            const updateId = this.dataset.updateId;
-            const isCheer = this.classList.contains('cheers');
-            const url = isCheer ? '/like' : '/unlike';
+// Goals Hub: small enhancements. The site works without JavaScript except cheering and following.
+'use strict';
 
-            fetch(url, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                },
-                body: `update_id=${updateId}`,
-            })
-            .then(response => {
-                if (response.ok) {
-                    // Toggle button text and class
-                    const buttonText = isCheer ? 'Uncheer' : 'Cheer';
-                    
-                    this.innerHTML = `🎉 ${buttonText}`;
-                    
-                    this.classList.toggle('cheers');
-                    this.classList.toggle('uncheers');
+(() => {
+    const toastEl = document.getElementById('toast');
+    let toastTimer;
 
-                    // Update cheer count
-                    const cheerCountSpan = this.parentElement.querySelector('.cheer-count');
-                    if (cheerCountSpan) {
-                        let count = parseInt(cheerCountSpan.textContent);
-                        count = isCheer ? count + 1 : count - 1;
-                        cheerCountSpan.textContent = `${count} Cheers`;
-                    } else if (isCheer) {
-                        // Create new cheer count span if it doesn't exist
-                        const newCheerCountSpan = document.createElement('span');
-                        newCheerCountSpan.className = 'cheer-count';
-                        newCheerCountSpan.textContent = '1 Cheer';
-                        this.parentElement.insertBefore(newCheerCountSpan, this);
-                    }
-                }
-            })
-            .catch(error => console.error('Error:', error));
+    function toast(message) {
+        if (!toastEl) return;
+        toastEl.textContent = message;
+        toastEl.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { toastEl.hidden = true; }, 4000);
+    }
+
+    // POST a form-encoded request and read the JSON answer. A visitor whose session ended is
+    // sent to the sign-in page.
+    async function post(url, data) {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+            body: new URLSearchParams(data),
+            credentials: 'same-origin',
         });
+        if (response.status === 401) {
+            window.location.assign('/auth/google/login');
+            throw new Error('Please sign in first.');
+        }
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.error || 'Something went wrong. Please try again.');
+        return body;
+    }
+
+    // Cheer and uncheer an update.
+    document.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-cheer]');
+        if (!button || button.disabled) return;
+        const cheered = button.classList.contains('is-active');
+        button.disabled = true;
+        try {
+            const body = await post(cheered ? '/unlike' : '/like', { update_id: button.dataset.cheer });
+            button.classList.toggle('is-active', body.liked);
+            button.setAttribute('aria-pressed', String(body.liked));
+            button.querySelector('.cheer-label').textContent = body.liked ? 'Cheered' : 'Cheer';
+            button.querySelector('[data-cheer-count]').textContent = body.count;
+        } catch (error) {
+            toast(error.message);
+        } finally {
+            button.disabled = false;
+        }
     });
 
-    // Follow/Unfollow functionality
-    const followButton = document.getElementById('follow-button');
-    const unfollowButton = document.getElementById('unfollow-button');
+    // Follow and unfollow a member.
+    document.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-follow]');
+        if (!button || button.disabled) return;
+        const following = button.getAttribute('aria-pressed') === 'true';
+        button.disabled = true;
+        try {
+            const body = await post(following ? '/unfollow' : '/follow', { username: button.dataset.username });
+            button.setAttribute('aria-pressed', String(body.following));
+            button.textContent = body.following ? 'Following' : 'Follow';
+            button.classList.toggle('btn-primary', !body.following);
+            button.classList.toggle('btn-secondary', body.following);
+            document.querySelectorAll('[data-followers-count]').forEach((el) => { el.textContent = body.followers; });
+            document.querySelectorAll('[data-followers-label]').forEach((el) => {
+                el.textContent = body.followers === 1 ? 'follower' : 'followers';
+            });
+        } catch (error) {
+            toast(error.message);
+        } finally {
+            button.disabled = false;
+        }
+    });
 
-    if (followButton) {
-        followButton.addEventListener('click', function() {
-            const username = this.dataset.username;
-            followUnfollowAction('/follow', username, this);
-        });
+    // Ask before a destructive form is sent.
+    document.addEventListener('submit', (event) => {
+        const message = event.target.dataset ? event.target.dataset.confirm : '';
+        if (message && !window.confirm(message)) event.preventDefault();
+    });
+
+    // Show and hide the reply form under a comment.
+    document.addEventListener('click', (event) => {
+        const toggle = event.target.closest('[data-reply-toggle]');
+        if (!toggle) return;
+        const form = document.getElementById(toggle.dataset.replyToggle);
+        if (!form) return;
+        const opening = form.hidden;
+        form.hidden = !opening;
+        toggle.setAttribute('aria-expanded', String(opening));
+        if (opening) form.querySelector('textarea').focus();
+    });
+
+    // Text areas grow with what is typed.
+    function autosize(textarea) {
+        textarea.style.height = 'auto';
+        textarea.style.height = `${textarea.scrollHeight}px`;
     }
-
-    if (unfollowButton) {
-        unfollowButton.addEventListener('click', function() {
-            const username = this.dataset.username;
-            followUnfollowAction('/unfollow', username, this);
-        });
-    }
-
-    function followUnfollowAction(url, username, button) {
-        fetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: `username=${username}`,
-        })
-        .then(response => {
-            if (response.ok) {
-                // Toggle button
-                const isNowFollowing = button.id === 'follow-button';
-                const newButton = document.createElement('button');
-                newButton.id = isNowFollowing ? 'unfollow-button' : 'follow-button';
-                newButton.dataset.username = username;
-                newButton.innerHTML = isNowFollowing ? 'Unfollow' : 'Follow';
-                newButton.addEventListener('click', function() {
-                    followUnfollowAction(isNowFollowing ? '/unfollow' : '/follow', username, this);
-                });
-                button.parentNode.replaceChild(newButton, button);
-
-                // Update follower count
-                const followerCountSpan = document.querySelector('.followers');
-                if (followerCountSpan) {
-                    let count = parseInt(followerCountSpan.textContent);
-                    count = isNowFollowing ? count + 1 : count - 1;
-                    followerCountSpan.textContent = `${count} Followers`;
-                }
-            }
-        })
-        .catch(error => console.error('Error:', error));
-    }
-
-  // Auto-grow functionality for textareas
-  const textareas = document.querySelectorAll('textarea');
-  textareas.forEach(textarea => {
-      textarea.addEventListener('input', autoGrow);
-      // Initial call to set the height
-      autoGrow.call(textarea);
-  });
-
-  function autoGrow() {
-      this.style.height = 'auto';
-      this.style.height = (this.scrollHeight) + 'px';
-  }
-});
+    document.querySelectorAll('textarea[data-autosize]').forEach((textarea) => {
+        autosize(textarea);
+        textarea.addEventListener('input', () => autosize(textarea));
+    });
+})();

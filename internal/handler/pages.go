@@ -22,7 +22,7 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, "home", homeView{UserLoggedIn: signedIn, RecentUsers: users, RecentUpdates: updates})
+	s.render(w, r, http.StatusOK, "home", homeView{Base: newBase("", viewer, signedIn), Users: users, Updates: updates})
 }
 
 func (s *server) browse(w http.ResponseWriter, r *http.Request) {
@@ -37,7 +37,7 @@ func (s *server) browse(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, "browse", browseView{UserLoggedIn: signedIn, Users: users, RecentUpdates: updates})
+	s.render(w, r, http.StatusOK, "browse", browseView{Base: newBase("Community", viewer, signedIn), Users: users, Updates: updates})
 }
 
 // profile shows the signed-in user's own profile.
@@ -47,11 +47,12 @@ func (s *server) profile(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/profile/edit", http.StatusSeeOther)
 		return
 	}
-	pv, err := s.profileView(r, user.ID, user)
+	pv, err := s.loadProfile(r, newBase(user.Name(), user, true), user, user.ID)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
+	pv.IsOwn = true
 	s.render(w, r, http.StatusOK, "profile", pv)
 }
 
@@ -81,47 +82,33 @@ func (s *server) publicProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	pv, err := s.profileView(r, viewer.ID, target)
+	pv, err := s.loadProfile(r, newBase(target.Name()+" (@"+target.Username+")", viewer, signedIn), target, viewer.ID)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, "public_profile", publicProfileView{
-		ProfileView:  pv,
-		IsOwnProfile: signedIn && viewer.ID == target.ID,
-		IsLoggedIn:   signedIn,
-		IsAdmin:      isAdmin,
-		IsBanned:     target.IsBanned,
-	})
+	pv.IsOwn = signedIn && viewer.ID == target.ID
+	pv.IsAdmin = isAdmin
+	s.render(w, r, http.StatusOK, "public_profile", pv)
 }
 
-// profileView loads what a profile page shows: one page of updates and the follower info.
-func (s *server) profileView(r *http.Request, viewerID int, target model.User) (ProfileView, error) {
+// loadProfile loads what a profile page shows: one page of updates and the follower information.
+func (s *server) loadProfile(r *http.Request, base Base, target model.User, viewerID int) (profileView, error) {
 	ctx := r.Context()
 	total, err := s.Store.CountUserUpdates(ctx, target.ID)
 	if err != nil {
-		return ProfileView{}, err
+		return profileView{}, err
 	}
 	pager := model.NewPager(model.ParsePage(r.URL.Query().Get("page")), profilePageSize, total)
 	updates, err := s.Store.UserUpdates(ctx, viewerID, target.ID, pager.PerPage, pager.Offset())
 	if err != nil {
-		return ProfileView{}, err
+		return profileView{}, err
 	}
 	follow, err := s.Store.FollowInfo(ctx, viewerID, target.ID)
 	if err != nil {
-		return ProfileView{}, err
+		return profileView{}, err
 	}
-	return ProfileView{
-		User:            target,
-		Updates:         updates,
-		IsFollowing:     follow.IsFollowing,
-		FollowerCount:   follow.Count,
-		RecentFollowers: follow.Recent,
-		CurrentPage:     pager.Page,
-		TotalPages:      pager.TotalPages(),
-		PreviousPage:    pager.Page - 1,
-		NextPage:        pager.Page + 1,
-	}, nil
+	return profileView{Base: base, Profile: target, Updates: updates, Pager: pager, Follow: follow}, nil
 }
 
 // permalink shows one update with its comments.
@@ -154,20 +141,21 @@ func (s *server) permalink(w http.ResponseWriter, r *http.Request) {
 	roots := model.BuildCommentTree(flat)
 	nodes := make([]CommentNode, len(roots))
 	for i, c := range roots {
-		nodes[i] = CommentNode{UpdateID: id, IsAuthenticated: signedIn, Comment: c}
+		nodes[i] = CommentNode{UpdateID: id, CanReply: signedIn, Comment: c}
 	}
 	s.render(w, r, http.StatusOK, "update", updateView{
-		Update:          update,
-		Comments:        nodes,
-		TotalComments:   model.CountComments(roots),
-		IsAuthenticated: signedIn,
+		Base:          newBase("Update by "+update.Name(), viewer, signedIn),
+		Update:        update,
+		Comments:      nodes,
+		TotalComments: model.CountComments(roots),
 	})
 }
 
-// staticPage serves a page that has no data, such as the terms of use.
-func (s *server) staticPage(name string) http.HandlerFunc {
+// staticPage serves a page that has no data of its own, such as the terms of use.
+func (s *server) staticPage(name, title string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		s.render(w, r, http.StatusOK, name, nil)
+		viewer, signedIn := s.viewer(r)
+		s.render(w, r, http.StatusOK, name, pageView{Base: newBase(title, viewer, signedIn)})
 	}
 }
 

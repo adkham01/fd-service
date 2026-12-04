@@ -147,7 +147,7 @@ func TestProfileEditorShowsTheCurrentValues(t *testing.T) {
 
 	e.get("/profile/edit", e.as("ada@example.com")).wantStatus(t, http.StatusOK).
 		wantBody(t, `value="ada"`, `value="Ada"`, "Learning in public.", `value="https://example.com/ada"`, "Run a marathon.", "Sketching").
-		wantNoBody(t, "error-message")
+		wantNoBody(t, "field-error")
 }
 
 func TestProfileEditorSavesAndNormalizesTheForm(t *testing.T) {
@@ -183,7 +183,7 @@ func TestProfileEditorRejectsInvalidInputAndKeepsWhatWasTyped(t *testing.T) {
 
 			res := e.post("/profile/edit", form(append(tt.form, "display_name", "Typed Name")...), e.as("ada@example.com")).
 				wantStatus(t, http.StatusUnprocessableEntity).
-				wantBody(t, "error-message", tt.wantMsg, `value="Typed Name"`)
+				wantBody(t, "field-error", tt.wantMsg, `value="Typed Name"`)
 			_ = res
 
 			if got := e.store.users[0]; got.Username != "ada" || got.DisplayName != "Ada" {

@@ -1,25 +1,14 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{.Status}} {{.Heading}} - goals</title>
-    <link rel="stylesheet" href="/static/css/style.css">
-</head>
-<body>
-    <header>
-        <nav>
-            <div class="logo">
-                <a href="/" class="logo-link">goals (beta)</a>
-            </div>
-        </nav>
-    </header>
+{{define "width"}} container-narrow{{end}}
 
-    <main>
-        <h1>{{.Status}} {{.Heading}}</h1>
-        <p>{{.Message}}</p>
-        <p><a href="/">Back to the homepage</a></p>
-        {{if .RequestID}}<p><small>Reference: {{.RequestID}}</small></p>{{end}}
-    </main>
-</body>
-</html>
+{{define "content"}}
+<section class="error-page">
+    <p class="error-code">{{.Status}}</p>
+    <h1>{{.Heading}}</h1>
+    <p class="lead">{{.Message}}</p>
+    <div class="hero-actions">
+        <a class="btn btn-primary" href="/">Go to the homepage</a>
+        <a class="btn btn-secondary" href="/browse">Browse the community</a>
+    </div>
+    {{if .RequestID}}<p class="muted small">Reference: <code>{{.RequestID}}</code></p>{{end}}
+</section>
+{{end}}

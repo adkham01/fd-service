@@ -49,7 +49,7 @@ func (s *server) editUpdateForm(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		s.serverError(w, r, err)
 	default:
-		s.render(w, r, http.StatusOK, "edit_update", editUpdateView{UpdateID: id, Content: content})
+		s.render(w, r, http.StatusOK, "edit_update", editUpdateView{Base: newBase("Edit update", user, true), ID: id, Content: content})
 	}
 }
 

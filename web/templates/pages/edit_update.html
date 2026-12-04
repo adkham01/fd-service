@@ -1,34 +1,16 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit Aspiration Update - goals</title>
-    <link rel="stylesheet" href="/static/css/style.css">
-</head>
-<body>
-    <div class="content-wrapper">
-        <header>
-            <nav>
-                <div class="logo">
-                    <a href="/" class="logo-link">goals (beta)</a>
-                </div>
-                <div class="auth-buttons">
-                    <a href="/profile" class="profile-button">Back to Profile</a>
-                    <form action="/auth/logout" method="POST" class="logout-form"><button type="submit" class="link-button">Logout</button></form>
-                </div>
-            </nav>
-        </header>
+{{define "width"}} container-narrow{{end}}
 
-        <main>
-            <h2>Edit Aspiration Update</h2>
-            <form action="/aspiration-update/edit/{{.UpdateID}}" method="POST">
-                <textarea name="content" rows="4" required>{{.Content}}</textarea>
-                <button type="submit">Update</button>
-            </form>
-        </main>
+{{define "content"}}
+<h1>Edit update</h1>
+
+<form class="card form" action="/aspiration-update/edit/{{.ID}}" method="post">
+    <div class="field">
+        <label for="content">Your update</label>
+        <textarea id="content" name="content" rows="5" maxlength="2000" required data-autosize>{{.Content}}</textarea>
     </div>
-
-    <script src="/static/js/main.js"></script>
-</body>
-</html>
+    <div class="form-actions">
+        <a class="btn btn-ghost" href="/profile">Cancel</a>
+        <button class="btn btn-primary" type="submit">Save changes</button>
+    </div>
+</form>
+{{end}}

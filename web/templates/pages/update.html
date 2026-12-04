@@ -1,135 +1,65 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Aspiration Update - goals</title>
-    <link rel="stylesheet" href="/static/css/style.css">
-</head>
-<body>
-    <header>
-        <nav>
-            <div class="logo">
-                <a href="/" class="logo-link">goals (beta)</a>
-            </div>
-            <div class="auth-buttons">
-                {{if .IsAuthenticated}}
-                    <a href="/profile">My Profile</a>
-                    <form action="/auth/logout" method="POST" class="logout-form"><button type="submit" class="link-button">Logout</button></form>
-                {{else}}
-                    <a href="/auth/google/login">Login</a>
-                {{end}}
-            </div>
-        </nav>
-    </header>
+{{define "width"}} container-narrow{{end}}
 
-    <main>
-        <div class="update-container">
-            <div class="update-item">
-                <div class="update-header">
-                    <a href="/users/{{.Update.Username}}" class="user-link">
-                      <img src="{{.Update.ProfileImageURL}}" alt="{{.Update.DisplayName}}'s profile" class="profile-image medium">
-                    </a>
-                    <div class="update-info">
-                        <a href="/users/{{.Update.Username}}" class="user-link">
-                            <span class="display-name">{{.Update.DisplayName}}</span>
-                            <span class="username">@{{.Update.Username}}</span>
-                        </a>
-                        <span class="update-date">{{.Update.CreatedAt.Format "Jan 02, 2006 15:04"}}</span>
-                    </div>
-                </div>
-                <div class="update-content">
-                    <p>{{.Update.Content}}</p>
-                </div>
-                <div class="update-actions">
-                    <div class="cheer-section">
-                        {{if gt .Update.LikeCount 0}}
-                            <span class="cheer-count">{{.Update.LikeCount}} Cheers</span>
-                        {{end}}
-                        {{if not .Update.IsOwnPost}}
-                            {{if .Update.Liked}}
-                                <button class="cheer-button uncheers" data-update-id="{{.Update.ID}}">
-                                    🎉 Uncheer
-                                </button>
-                            {{else}}
-                                <button class="cheer-button cheers" data-update-id="{{.Update.ID}}">
-                                    🎉 Cheer
-                                </button>
-                            {{end}}
-                        {{end}}
-                    </div>
-                </div>
-            </div>
+{{define "content"}}
+<p class="back"><a href="/users/{{.Update.Username}}">← {{.Update.Name}}'s profile</a></p>
+
+{{template "update_card" (dict "Update" .Update "Viewer" .Viewer "Large" true)}}
+
+<section class="comments" id="comments" aria-labelledby="comments-title">
+    <h2 id="comments-title" class="section-title">{{plural .TotalComments "comment"}}</h2>
+
+    {{if .Viewer}}
+    <form class="card comment-form" id="add-comment" action="/comment/add" method="post">
+        <input type="hidden" name="update_id" value="{{.Update.ID}}">
+        <label class="sr-only" for="comment-content">Add a comment</label>
+        <textarea id="comment-content" name="content" rows="3" maxlength="2000" required placeholder="Add a comment…" data-autosize></textarea>
+        <div class="form-actions">
+            <button class="btn btn-primary" type="submit">Comment</button>
         </div>
+    </form>
+    {{else}}
+    <div class="card signin-prompt">
+        <p>Sign in to join the conversation.</p>
+        {{template "google_button" (dict "Label" "Sign in with Google" "Small" true)}}
+    </div>
+    {{end}}
 
-        <div class="comments-container">
-            <h2>Comments</h2>
-            {{if .IsAuthenticated}}
-                <form action="/comment/add" method="POST" class="comment-form" id="add-comment">
-                    <input type="hidden" name="update_id" value="{{.Update.ID}}">
-                    <textarea name="content" rows="3" required placeholder="Add a comment..."></textarea>
-                    <button type="submit">Add Comment</button>
-                </form>
-            {{else}}
-                <p>Please <a href="/auth/google/login">login</a> to add a comment.</p>
-            {{end}}
-
-            <ul class="comments-list" id="comments">
-                {{range .Comments}}
-                    {{template "comment" .}}
-                {{end}}
-            </ul>
-        </div>
-    </main>
-
-    <script src="/static/js/main.js"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            document.querySelectorAll('.reply-button').forEach(button => {
-                button.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    const commentItem = button.closest('.comment-item');
-                    const replyForm = commentItem.querySelector('.reply-form');
-                    replyForm.style.display = replyForm.style.display === 'none' ? 'block' : 'none';
-                });
-            });
-        });
-    </script>
-</body>
-</html>
+    {{if .Comments}}
+    <ul class="comment-list">
+        {{range .Comments}}{{template "comment" .}}{{end}}
+    </ul>
+    {{else}}
+    <p class="empty">No comments yet.</p>
+    {{end}}
+</section>
+{{end}}
 
 {{define "comment"}}
-    <li class="comment-item">
-        <div class="comment-header">
-            <img src="{{.Comment.ProfileImageURL}}" alt="{{.Comment.DisplayName}}'s profile" class="profile-image small">
-            <div class="comment-info">
-                <a href="/users/{{.Comment.Username}}" class="user-link">
-                    <span class="display-name">{{.Comment.DisplayName}}</span>
-                    <span class="username">@{{.Comment.Username}}</span>
-                </a>
-                <span class="comment-date">{{.Comment.CreatedAt.Format "Jan 02, 2006 15:04"}}</span>
-            </div>
-        </div>
-        <div class="comment-content">
-            <p>{{.Comment.Content}}</p>
-        </div>
-        {{if .IsAuthenticated}}
-            <div class="comment-actions">
-                <button class="reply-button" data-comment-id="{{.Comment.ID}}">Reply</button>
-            </div>
-            <form action="/comment/add" method="POST" class="reply-form" style="display: none;">
+<li class="comment" id="comment-{{.Comment.ID}}">
+    <div class="comment-main">
+        <a href="/users/{{.Comment.Username}}" tabindex="-1" aria-hidden="true">{{avatar .Comment.ProfileImageURL .Comment.Name "sm"}}</a>
+        <div class="comment-body">
+            <p class="comment-meta">
+                <a class="comment-author" href="/users/{{.Comment.Username}}">{{.Comment.Name}}</a>
+                <span class="muted">· <time datetime="{{isotime .Comment.CreatedAt}}" title="{{fulltime .Comment.CreatedAt}}">{{timeago .Comment.CreatedAt}}</time></span>
+            </p>
+            <p class="comment-text prewrap{{if .Comment.AuthorBanned}} is-removed{{end}}">{{.Comment.Content}}</p>
+            {{if .CanReply}}
+            <button type="button" class="link" data-reply-toggle="reply-{{.Comment.ID}}" aria-expanded="false" aria-controls="reply-{{.Comment.ID}}">Reply</button>
+            <form class="reply-form" id="reply-{{.Comment.ID}}" action="/comment/add" method="post" hidden>
                 <input type="hidden" name="update_id" value="{{.UpdateID}}">
                 <input type="hidden" name="parent_id" value="{{.Comment.ID}}">
-                <textarea name="content" rows="2" required placeholder="Add a reply..."></textarea>
-                <button type="submit">Reply</button>
+                <label class="sr-only" for="reply-text-{{.Comment.ID}}">Reply to {{.Comment.Name}}</label>
+                <textarea id="reply-text-{{.Comment.ID}}" name="content" rows="2" maxlength="2000" required placeholder="Write a reply…" data-autosize></textarea>
+                <button class="btn btn-primary btn-sm" type="submit">Reply</button>
             </form>
-        {{end}}
-        {{if .Comment.Replies}}
-            <ul class="replies-list">
-                {{range .Comment.Replies}}
-                    {{template "comment" ($.Child .)}}
-                {{end}}
-            </ul>
-        {{end}}
-    </li>
+            {{end}}
+        </div>
+    </div>
+    {{if .Comment.Replies}}
+    <ul class="comment-list comment-replies">
+        {{range .Comment.Replies}}{{template "comment" ($.Child .)}}{{end}}
+    </ul>
+    {{end}}
+</li>
 {{end}}

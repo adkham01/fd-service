@@ -1,0 +1,43 @@
+{{/*
+    One update. Pass a dict with Update, Viewer (the signed-in user or nil) and, optionally,
+    Manage (show Edit and Delete) and Large (the permalink page).
+*/}}
+{{define "update_card"}}
+{{$u := .Update}}
+<article class="update card{{if .Large}} update-large{{end}}" id="update-{{$u.ID}}">
+    <header class="update-head">
+        <a href="/users/{{$u.Username}}" tabindex="-1" aria-hidden="true">{{avatar $u.ProfileImageURL $u.Name "md"}}</a>
+        <div class="update-who">
+            <a class="update-author" href="/users/{{$u.Username}}">{{$u.Name}}</a>
+            <span class="muted">@{{$u.Username}} ·
+                <a class="update-time" href="/update/{{$u.ID}}"><time datetime="{{isotime $u.CreatedAt}}" title="{{fulltime $u.CreatedAt}}">{{timeago $u.CreatedAt}}</time></a>
+            </span>
+        </div>
+    </header>
+
+    <p class="update-body prewrap">{{$u.Content}}</p>
+
+    <footer class="update-foot">
+        <div class="update-actions">
+            {{if and .Viewer (not $u.IsOwnPost)}}
+            <button type="button" class="cheer{{if $u.Liked}} is-active{{end}}" data-cheer="{{$u.ID}}" aria-pressed="{{$u.Liked}}">
+                <span aria-hidden="true">🎉</span>
+                <span class="cheer-label">{{if $u.Liked}}Cheered{{else}}Cheer{{end}}</span>
+                <span class="cheer-count" data-cheer-count>{{$u.LikeCount}}</span>
+            </button>
+            {{else}}
+            <span class="cheer cheer-static"><span aria-hidden="true">🎉</span> {{plural $u.LikeCount "cheer"}}</span>
+            {{end}}
+            <a class="update-comments" href="/update/{{$u.ID}}#comments">{{if $u.CommentCount}}{{plural $u.CommentCount "comment"}}{{else}}Add a comment{{end}}</a>
+        </div>
+        {{if .Manage}}
+        <div class="update-manage">
+            <a class="link" href="/aspiration-update/edit/{{$u.ID}}">Edit</a>
+            <form action="/aspiration-update/delete/{{$u.ID}}" method="post" data-confirm="Delete this update? Its comments and cheers are deleted too.">
+                <button type="submit" class="link link-danger">Delete</button>
+            </form>
+        </div>
+        {{end}}
+    </footer>
+</article>
+{{end}}

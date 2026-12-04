@@ -1,0 +1,10 @@
+{{/* Previous and next links. Pass a model.Pager. */}}
+{{define "pager"}}
+{{if gt .TotalPages 1}}
+<nav class="pager" aria-label="Pages">
+    {{if .HasPrev}}<a class="btn btn-secondary btn-sm" href="?page={{.Prev}}" rel="prev">← Newer</a>{{else}}<span></span>{{end}}
+    <span class="muted">Page {{.Page}} of {{.TotalPages}}</span>
+    {{if .HasNext}}<a class="btn btn-secondary btn-sm" href="?page={{.Next}}" rel="next">Older →</a>{{else}}<span></span>{{end}}
+</nav>
+{{end}}
+{{end}}

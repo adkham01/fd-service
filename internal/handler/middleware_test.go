@@ -139,3 +139,36 @@ func TestNewRejectsAnInvalidTrustedOrigin(t *testing.T) {
 		t.Error("handler.New accepted an invalid trusted origin")
 	}
 }
+
+func TestContentSecurityPolicyAllowsOnlyTheSitesOwnScripts(t *testing.T) {
+	e := seeded(t)
+
+	csp := e.get("/").Header.Get("Content-Security-Policy")
+
+	for _, want := range []string{"default-src 'self'", "object-src 'none'", "frame-ancestors 'none'", "form-action 'self'"} {
+		if !strings.Contains(csp, want) {
+			t.Errorf("Content-Security-Policy %q is missing %q", csp, want)
+		}
+	}
+	if strings.Contains(csp, "unsafe-inline") || strings.Contains(csp, "unsafe-eval") {
+		t.Errorf("the policy allows inline code: %q", csp)
+	}
+}
+
+// The policy only works if no page contains inline scripts, inline styles or event handlers.
+func TestPagesHaveNoInlineScriptsOrStyles(t *testing.T) {
+	e := seeded(t)
+	e.store.addComment(1, 2, nil, "hi")
+	grace := e.as("grace@example.com")
+	for _, path := range []string{"/", "/browse", "/users/ada", "/update/1", "/profile", "/profile/edit", "/aspiration-update/edit/2", "/terms", "/privacy", "/community-guidelines", "/nope"} {
+		body := e.get(path, grace).Body
+		for _, bad := range []string{"<script>", " style=", " onclick=", " onsubmit=", "javascript:"} {
+			if strings.Contains(body, bad) {
+				t.Errorf("GET %s contains %q, which the Content-Security-Policy blocks", path, bad)
+			}
+		}
+		if !strings.Contains(body, "/static/css/style.css?v=") {
+			t.Errorf("GET %s does not link the versioned stylesheet", path)
+		}
+	}
+}

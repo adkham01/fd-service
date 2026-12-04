@@ -3,6 +3,8 @@ package view
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -10,39 +12,72 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 )
 
-// Renderer renders the page templates found in templates/pages. Every page is parsed once at
-// startup, so a broken template stops the server from starting instead of failing a request.
+const layoutFile = "templates/layout.html"
+
+// Renderer renders the pages found in templates/pages inside the shared layout and partials.
+// Every page is parsed once at startup, so a broken template stops the server from starting
+// instead of failing a request.
 type Renderer struct {
 	pages  map[string]*template.Template
 	static fs.FS
 }
 
-// New parses every template in fsys, which holds the templates/ and static/ directories.
+// New parses the templates in fsys, which holds the templates/ and static/ directories.
 func New(fsys fs.FS) (*Renderer, error) {
-	files, err := fs.Glob(fsys, "templates/pages/*.html")
+	pageFiles, err := fs.Glob(fsys, "templates/pages/*.html")
 	if err != nil {
 		return nil, err
 	}
-	if len(files) == 0 {
+	if len(pageFiles) == 0 {
 		return nil, fmt.Errorf("no page templates found in templates/pages")
 	}
-
-	pages := make(map[string]*template.Template, len(files))
-	for _, file := range files {
-		t, err := template.New(path.Base(file)).ParseFS(fsys, file)
-		if err != nil {
-			return nil, fmt.Errorf("parse %s: %w", file, err)
-		}
-		pages[strings.TrimSuffix(path.Base(file), ".html")] = t
+	partials, err := fs.Glob(fsys, "templates/partials/*.html")
+	if err != nil {
+		return nil, err
 	}
 
 	static, err := fs.Sub(fsys, "static")
 	if err != nil {
 		return nil, fmt.Errorf("find static files: %w", err)
 	}
+	assets, err := hashAssets(static)
+	if err != nil {
+		return nil, fmt.Errorf("hash static files: %w", err)
+	}
+	helpers := funcs(assets, time.Now)
+
+	pages := make(map[string]*template.Template, len(pageFiles))
+	for _, page := range pageFiles {
+		files := append([]string{layoutFile}, partials...)
+		files = append(files, page)
+		t, err := template.New(path.Base(layoutFile)).Funcs(helpers).ParseFS(fsys, files...)
+		if err != nil {
+			return nil, fmt.Errorf("parse %s: %w", page, err)
+		}
+		pages[strings.TrimSuffix(path.Base(page), ".html")] = t
+	}
 	return &Renderer{pages: pages, static: static}, nil
+}
+
+// hashAssets returns a short hash of every static file, keyed by its path such as "css/style.css".
+func hashAssets(static fs.FS) (map[string]string, error) {
+	assets := map[string]string{}
+	err := fs.WalkDir(static, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		content, err := fs.ReadFile(static, name)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(content)
+		assets[name] = hex.EncodeToString(sum[:5])
+		return nil
+	})
+	return assets, err
 }
 
 // Pages returns the names of the available pages, sorted.
@@ -65,7 +100,7 @@ func (r *Renderer) Render(w http.ResponseWriter, status int, page string, data a
 		return fmt.Errorf("unknown page %q", page)
 	}
 	var buf bytes.Buffer
-	if err := t.ExecuteTemplate(&buf, page+".html", data); err != nil {
+	if err := t.ExecuteTemplate(&buf, path.Base(layoutFile), data); err != nil {
 		return fmt.Errorf("render %s: %w", page, err)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -74,11 +109,17 @@ func (r *Renderer) Render(w http.ResponseWriter, status int, page string, data a
 	return nil
 }
 
-// StaticHandler serves the files under /static/. It doesn't list directories.
+// StaticHandler serves the files under /static/. It doesn't list directories. A request with
+// the ?v= hash from the static template function can be cached for a year, because the URL
+// changes when the file does.
 func (r *Renderer) StaticHandler() http.Handler {
 	files := http.FileServerFS(noListing{r.static})
 	return http.StripPrefix("/static/", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		w.Header().Set("Cache-Control", "public, max-age=3600")
+		if req.URL.Query().Get("v") != "" {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "public, max-age=3600")
+		}
 		files.ServeHTTP(w, req)
 	}))
 }

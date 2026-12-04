@@ -68,7 +68,7 @@ func TestCallbackSignsInAnExistingUser(t *testing.T) {
 		t.Errorf("profile picture = %q, want it refreshed", got)
 	}
 	// The cookie from the callback opens the signed-in pages.
-	e.get("/profile", withCookies(res.cookies())).wantStatus(t, http.StatusOK).wantBody(t, "ada@example.com")
+	e.get("/profile", withCookies(res.cookies())).wantStatus(t, http.StatusOK).wantBody(t, "@ada", "Edit profile")
 }
 
 func TestCallbackCreatesAnAccountForANewUserAndAsksThemToPickAUsername(t *testing.T) {

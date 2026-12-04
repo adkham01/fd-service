@@ -34,10 +34,10 @@ func TestPublicPagesRenderForVisitors(t *testing.T) {
 		path string
 		want []string
 	}{
-		{"/", []string{"Recently Joined", "Finished my first 10k", "Sailing season has started", "Sign in with Google"}},
-		{"/browse", []string{"All Users", "Latest Community Updates", "Finished my first 10k"}},
+		{"/", []string{"New members", "Finished my first 10k", "Sailing season has started", "Continue with Google"}},
+		{"/browse", []string{"Community", "Latest updates", "Finished my first 10k"}},
 		{"/users/ada", []string{"@ada", "Learning in public.", "https://example.com/ada", "Run a marathon.", "Sketching", "Finished my first 10k"}},
-		{"/update/1", []string{"Finished my first 10k", "Comments", "login"}},
+		{"/update/1", []string{"Finished my first 10k", "0 comments", "Sign in to join the conversation"}},
 		{"/terms", []string{"Terms of Use"}},
 		{"/privacy", []string{"Privacy Policy"}},
 		{"/community-guidelines", []string{"Community Guidelines"}},
@@ -76,9 +76,9 @@ func TestHomeForASignedInUser(t *testing.T) {
 
 	res := e.get("/", e.as("grace@example.com")).wantStatus(t, http.StatusOK)
 
-	res.wantBody(t, `action="/auth/logout"`, `href="/profile"`).wantNoBody(t, "Sign in with Google")
+	res.wantBody(t, `action="/auth/logout"`, `href="/profile"`, "Welcome back").wantNoBody(t, "Continue with Google", "Sign in with Google")
 	// Grace can cheer Ada's update but not her own.
-	res.wantBody(t, `data-update-id="1"`).wantNoBody(t, `data-update-id="2"`)
+	res.wantBody(t, `data-cheer="1"`).wantNoBody(t, `data-cheer="2"`)
 }
 
 func TestEverySignedOutPageOffersSignIn(t *testing.T) {
@@ -107,7 +107,7 @@ func TestPublicProfileOfABannedUser(t *testing.T) {
 	e.get("/users/spammer", e.as("grace@example.com")).wantStatus(t, http.StatusForbidden)
 
 	e.get("/users/spammer", e.as("root@example.com")).wantStatus(t, http.StatusOK).
-		wantBody(t, "currently banned", "Unban User")
+		wantBody(t, "This account is banned", "Unban user")
 }
 
 func TestPublicProfileButtons(t *testing.T) {
@@ -116,19 +116,19 @@ func TestPublicProfileButtons(t *testing.T) {
 	e.store.follows[[2]int{2, 1}] = true // grace follows ada
 
 	t.Run("a visitor can't follow", func(t *testing.T) {
-		e.get("/users/ada").wantNoBody(t, "follow-button", "Ban User")
+		e.get("/users/ada").wantNoBody(t, "data-follow data-username", "Ban user")
 	})
 	t.Run("someone who doesn't follow yet", func(t *testing.T) {
-		e.get("/users/grace", e.as("ada@example.com")).wantBody(t, `id="follow-button"`).wantNoBody(t, "unfollow-button", "Ban User")
+		e.get("/users/grace", e.as("ada@example.com")).wantBody(t, "data-follow data-username", ">Follow<").wantNoBody(t, ">Following<", "Ban user")
 	})
 	t.Run("a follower can unfollow", func(t *testing.T) {
-		e.get("/users/ada", e.as("grace@example.com")).wantBody(t, `id="unfollow-button"`).wantNoBody(t, `id="follow-button"`)
+		e.get("/users/ada", e.as("grace@example.com")).wantBody(t, "data-follow data-username", ">Following<").wantNoBody(t, ">Follow<")
 	})
 	t.Run("nobody follows themselves", func(t *testing.T) {
-		e.get("/users/ada", e.as("ada@example.com")).wantNoBody(t, "follow-button", "Ban User")
+		e.get("/users/ada", e.as("ada@example.com")).wantNoBody(t, "data-follow data-username", "Ban user")
 	})
 	t.Run("administrators can ban", func(t *testing.T) {
-		e.get("/users/ada", e.as("root@example.com")).wantBody(t, "Ban User", `value="1"`)
+		e.get("/users/ada", e.as("root@example.com")).wantBody(t, "Ban user", `name="user_id" value="1"`)
 	})
 }
 
@@ -159,8 +159,8 @@ func TestOwnProfile(t *testing.T) {
 	e.get("/profile").wantRedirect(t, http.StatusSeeOther, "/")
 
 	e.get("/profile", e.as("ada@example.com")).wantStatus(t, http.StatusOK).
-		wantBody(t, "ada@example.com", "Edit Profile", "Finished my first 10k",
-			`action="/aspiration-update/delete/1"`, `href="/aspiration-update/edit/1"`, "Share an Aspiration Update")
+		wantBody(t, "Edit profile", "Finished my first 10k",
+			`action="/aspiration-update/delete/1"`, `href="/aspiration-update/edit/1"`, "Share an update")
 }
 
 func TestOwnProfileRedirectsToTheEditorWhileTheUsernameIsEmpty(t *testing.T) {
@@ -174,7 +174,7 @@ func TestPermalink(t *testing.T) {
 	e := seeded(t)
 
 	t.Run("a visitor is asked to sign in to comment", func(t *testing.T) {
-		e.get("/update/1").wantStatus(t, http.StatusOK).wantBody(t, "Finished my first 10k", "to add a comment").wantNoBody(t, `action="/comment/add"`)
+		e.get("/update/1").wantStatus(t, http.StatusOK).wantBody(t, "Finished my first 10k", "Sign in to join the conversation").wantNoBody(t, `action="/comment/add"`)
 	})
 	t.Run("a signed-in user can comment", func(t *testing.T) {
 		e.get("/update/1", e.as("grace@example.com")).wantStatus(t, http.StatusOK).wantBody(t, `action="/comment/add"`, `name="update_id" value="1"`)
@@ -198,7 +198,7 @@ func TestPermalinkNestsCommentsAndHidesBannedOnes(t *testing.T) {
 
 	res := e.get("/update/1", e.as("grace@example.com")).wantStatus(t, http.StatusOK)
 
-	res.wantBody(t, "Great job!", "Thank you!", model.BannedPlaceholder, "replies-list", `name="parent_id" value="1"`).
+	res.wantBody(t, "Great job!", "Thank you!", model.BannedPlaceholder, "comment-replies", `name="parent_id" value="1"`).
 		wantNoBody(t, "Visit my watch shop", "Comment ID:", "Parent ID:")
 	if strings.Index(res.Body, "Great job!") > strings.Index(res.Body, "Thank you!") {
 		t.Error("a reply is shown before the comment it answers")
@@ -228,7 +228,7 @@ func TestHealthz(t *testing.T) {
 func TestUnknownPathShowsTheNotFoundPage(t *testing.T) {
 	e := newEnv(t)
 
-	res := e.get("/definitely/not/here").wantStatus(t, http.StatusNotFound).wantBody(t, "404", "Back to the homepage")
+	res := e.get("/definitely/not/here").wantStatus(t, http.StatusNotFound).wantBody(t, "404", "Go to the homepage")
 	if ct := res.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
 		t.Errorf("Content-Type = %q, want an HTML page", ct)
 	}

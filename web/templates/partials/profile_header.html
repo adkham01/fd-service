@@ -1,0 +1,48 @@
+{{/* The card at the top of a profile. Pass the profileView. */}}
+{{define "profile_header"}}
+{{if and .IsAdmin .Profile.IsBanned}}
+<p class="notice notice-warning" role="status">This account is banned. Only administrators can see this page.</p>
+{{end}}
+<section class="card profile-header">
+    {{avatar .Profile.ProfileImageURL .Profile.Name "lg"}}
+    <div class="profile-info">
+        <h1>{{.Profile.Name}}</h1>
+        <p class="muted">@{{.Profile.Username}}</p>
+        {{if .Profile.Bio}}<p class="bio">{{.Profile.Bio}}</p>{{end}}
+        {{if .Profile.BioLink}}
+        <p><a class="bio-link" href="{{.Profile.BioLink}}" target="_blank" rel="noopener noreferrer nofollow">{{host .Profile.BioLink}}</a></p>
+        {{end}}
+        <p class="profile-stats">
+            <strong data-followers-count>{{.Follow.Count}}</strong>
+            <span data-followers-label>{{if eq .Follow.Count 1}}follower{{else}}followers{{end}}</span>
+        </p>
+        {{if .Follow.Recent}}
+        <ul class="avatar-stack" aria-label="Recent followers">
+            {{range .Follow.Recent}}
+            <li><a href="/users/{{.Username}}" title="@{{.Username}}">{{avatar .ProfileImageURL .Username "sm"}}</a></li>
+            {{end}}
+        </ul>
+        {{end}}
+    </div>
+    <div class="profile-actions">
+        {{if .IsOwn}}
+        <a class="btn btn-secondary" href="/profile/edit">Edit profile</a>
+        {{else if .Viewer}}
+        <button type="button" class="btn {{if .Follow.IsFollowing}}btn-secondary{{else}}btn-primary{{end}}" data-follow data-username="{{.Profile.Username}}" aria-pressed="{{.Follow.IsFollowing}}">{{if .Follow.IsFollowing}}Following{{else}}Follow{{end}}</button>
+        {{end}}
+        {{if and .IsAdmin (not .IsOwn)}}
+        {{if .Profile.IsBanned}}
+        <form action="/admin/unban-user" method="post">
+            <input type="hidden" name="user_id" value="{{.Profile.ID}}">
+            <button type="submit" class="btn btn-secondary btn-sm">Unban user</button>
+        </form>
+        {{else}}
+        <form action="/admin/ban-user" method="post" data-confirm="Ban @{{.Profile.Username}}? They can't sign in and their updates and comments are hidden.">
+            <input type="hidden" name="user_id" value="{{.Profile.ID}}">
+            <button type="submit" class="btn btn-danger btn-sm">Ban user</button>
+        </form>
+        {{end}}
+        {{end}}
+    </div>
+</section>
+{{end}}

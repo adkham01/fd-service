@@ -1,0 +1,13 @@
+{{/* A grid of members. Pass a list of model.UserSummary. */}}
+{{define "members"}}
+<ul class="member-grid">
+    {{range .}}
+    <li>
+        <a class="member" href="/users/{{.Username}}">
+            {{avatar .ProfileImageURL .Name "md"}}
+            <span class="member-name">{{.Name}}</span>
+        </a>
+    </li>
+    {{end}}
+</ul>
+{{end}}

@@ -9,7 +9,7 @@ import (
 
 func (s *server) profileEditForm(w http.ResponseWriter, r *http.Request) {
 	user, _ := userFrom(r)
-	s.render(w, r, http.StatusOK, "profile_edit", profileEditView{User: user})
+	s.renderProfileEdit(w, r, http.StatusOK, user, formOf(user), nil)
 }
 
 func (s *server) profileEditSave(w http.ResponseWriter, r *http.Request) {
@@ -24,12 +24,17 @@ func (s *server) profileEditSave(w http.ResponseWriter, r *http.Request) {
 	}.Normalize()
 
 	if problems := form.Validate(); len(problems) > 0 {
-		s.profileEditError(w, r, user, form, problems[0].Message)
+		errs := make(map[string]string, len(problems))
+		for _, p := range problems {
+			errs[p.Field] = p.Message
+		}
+		s.renderProfileEdit(w, r, http.StatusUnprocessableEntity, user, form, errs)
 		return
 	}
 	switch err := s.Store.UpdateProfile(r.Context(), user.ID, form); {
 	case errors.Is(err, model.ErrUsernameTaken):
-		s.profileEditError(w, r, user, form, "That username is already taken.")
+		s.renderProfileEdit(w, r, http.StatusUnprocessableEntity, user, form,
+			map[string]string{"username": "That username is already taken."})
 		return
 	case err != nil:
 		s.serverError(w, r, err)
@@ -38,13 +43,24 @@ func (s *server) profileEditSave(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/profile", http.StatusSeeOther)
 }
 
-// profileEditError shows the form again with what the user typed and a message.
-func (s *server) profileEditError(w http.ResponseWriter, r *http.Request, user model.User, form model.ProfileUpdate, message string) {
-	user.Username = form.Username
-	user.DisplayName = form.DisplayName
-	user.Bio = form.Bio
-	user.BioLink = form.BioLink
-	user.LifeAspirations = form.LifeAspirations
-	user.ThingsILikeToDo = form.ThingsILikeToDo
-	s.render(w, r, http.StatusUnprocessableEntity, "profile_edit", profileEditView{User: user, ErrorMessage: message})
+// formOf returns the editable fields of a user.
+func formOf(u model.User) model.ProfileUpdate {
+	return model.ProfileUpdate{
+		Username:        u.Username,
+		DisplayName:     u.DisplayName,
+		Bio:             u.Bio,
+		BioLink:         u.BioLink,
+		LifeAspirations: u.LifeAspirations,
+		ThingsILikeToDo: u.ThingsILikeToDo,
+	}
+}
+
+// renderProfileEdit shows the form with the given values and one message per invalid field.
+func (s *server) renderProfileEdit(w http.ResponseWriter, r *http.Request, status int, user model.User, form model.ProfileUpdate, errs map[string]string) {
+	s.render(w, r, status, "profile_edit", profileEditView{
+		Base:   newBase("Edit profile", user, true),
+		Form:   form,
+		Errors: errs,
+		Email:  user.Email,
+	})
 }

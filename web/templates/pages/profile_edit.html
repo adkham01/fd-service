@@ -1,67 +1,59 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit Profile - goals</title>
-    <link rel="stylesheet" href="/static/css/style.css">
-</head>
-<body>
-    <header>
-        <nav>
-            <div class="logo">
-                <a href="/" class="logo-link">goals (beta)</a>
-            </div>
-            <div class="auth-buttons">
-                <form action="/auth/logout" method="POST" class="logout-form"><button type="submit" class="link-button">Logout</button></form>
-            </div>
-        </nav>
-    </header>
+{{define "width"}} container-narrow{{end}}
 
-    <main>
-        <h1>Edit Your Profile</h1>
-        {{if .ErrorMessage}}
-            <p class="error-message">{{.ErrorMessage}}</p>
-        {{end}}
-        <form action="/profile/edit" method="POST" class="edit-profile-form">
-            <div class="form-group">
-                <label for="display_name">Display Name:</label>
-                <input type="text" id="display_name" name="display_name" value="{{.User.DisplayName}}">
-                <p class="field-description">This is the name that will be displayed on your profile and posts.</p>
-            </div>
-            
-            <div class="form-group">
-                <label for="username">Username:</label>
-                <input type="text" id="username" name="username" value="{{.User.Username}}" required>
-                <p class="field-description">This will be your public profile URL: /users/your-username</p>
-            </div>
-            
-            <div class="form-group">
-                <label for="bio">Bio:</label>
-                <textarea id="bio" name="bio" rows="3">{{if .User.Bio}}{{.User.Bio}}{{end}}</textarea>
-                <p class="field-description">A short description about yourself (max 160 characters)</p>
-            </div>
-            
-            <div class="form-group">
-                <label for="bio_link">Bio Link:</label>
-                <input type="url" id="bio_link" name="bio_link" value="{{if .User.BioLink}}{{.User.BioLink}}{{end}}">
-                <p class="field-description">A link to your website or social media profile</p>
-            </div>
-            
-            <div class="form-group">
-                <label for="life_aspirations">Life Aspirations:</label>
-                <textarea id="life_aspirations" name="life_aspirations" rows="5">{{.User.LifeAspirations}}</textarea>
-            </div>
-            
-            <div class="form-group">
-                <label for="things_i_like_to_do">Things I Like to Do:</label>
-                <textarea id="things_i_like_to_do" name="things_i_like_to_do" rows="5">{{.User.ThingsILikeToDo}}</textarea>
-            </div>
-            
-            <button type="submit" class="submit-button">Save Changes</button>
-        </form>
-    </main>
+{{define "content"}}
+<h1>Edit your profile</h1>
+<p class="muted">Signed in as {{.Email}}.</p>
 
-    <script src="/static/js/main.js"></script>
-</body>
-</html>
+{{if .Errors}}
+<p class="notice notice-error" role="alert">Some fields need your attention. They are marked below.</p>
+{{end}}
+
+<form class="card form" action="/profile/edit" method="post">
+    <div class="field{{if index .Errors "display_name"}} has-error{{end}}">
+        <label for="display_name">Display name</label>
+        <input id="display_name" name="display_name" type="text" value="{{.Form.DisplayName}}" maxlength="100" autocomplete="name" aria-describedby="display_name-help{{if index .Errors "display_name"}} display_name-error{{end}}"{{if index .Errors "display_name"}} aria-invalid="true"{{end}}>
+        <p class="help" id="display_name-help">The name shown on your profile and next to your updates.</p>
+        {{with index .Errors "display_name"}}<p class="field-error" id="display_name-error">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field{{if index .Errors "username"}} has-error{{end}}">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" value="{{.Form.Username}}" required minlength="3" maxlength="30" pattern="[a-z0-9_]{3,30}" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="username-help{{if index .Errors "username"}} username-error{{end}}"{{if index .Errors "username"}} aria-invalid="true"{{end}}>
+        <p class="help" id="username-help">Your profile address is /users/<strong>{{if .Form.Username}}{{.Form.Username}}{{else}}your-username{{end}}</strong>. Use 3 to 30 lowercase letters, digits or underscores.</p>
+        {{with index .Errors "username"}}<p class="field-error" id="username-error">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field{{if index .Errors "bio"}} has-error{{end}}">
+        <label for="bio">Bio</label>
+        <textarea id="bio" name="bio" rows="2" maxlength="160" aria-describedby="bio-help{{if index .Errors "bio"}} bio-error{{end}}"{{if index .Errors "bio"}} aria-invalid="true"{{end}} data-autosize>{{.Form.Bio}}</textarea>
+        <p class="help" id="bio-help">A short description of yourself, up to 160 characters.</p>
+        {{with index .Errors "bio"}}<p class="field-error" id="bio-error">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field{{if index .Errors "bio_link"}} has-error{{end}}">
+        <label for="bio_link">Link</label>
+        <input id="bio_link" name="bio_link" type="url" value="{{.Form.BioLink}}" maxlength="255" placeholder="https://" autocomplete="url" aria-describedby="bio_link-help{{if index .Errors "bio_link"}} bio_link-error{{end}}"{{if index .Errors "bio_link"}} aria-invalid="true"{{end}}>
+        <p class="help" id="bio_link-help">Your website or a social profile.</p>
+        {{with index .Errors "bio_link"}}<p class="field-error" id="bio_link-error">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field{{if index .Errors "life_aspirations"}} has-error{{end}}">
+        <label for="life_aspirations">Life aspirations</label>
+        <textarea id="life_aspirations" name="life_aspirations" rows="4" maxlength="2000" aria-describedby="life_aspirations-help{{if index .Errors "life_aspirations"}} life_aspirations-error{{end}}"{{if index .Errors "life_aspirations"}} aria-invalid="true"{{end}} data-autosize>{{.Form.LifeAspirations}}</textarea>
+        <p class="help" id="life_aspirations-help">What do you want to achieve? One goal per line works well.</p>
+        {{with index .Errors "life_aspirations"}}<p class="field-error" id="life_aspirations-error">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field{{if index .Errors "things_i_like_to_do"}} has-error{{end}}">
+        <label for="things_i_like_to_do">Things I like to do</label>
+        <textarea id="things_i_like_to_do" name="things_i_like_to_do" rows="4" maxlength="2000" aria-describedby="things_i_like_to_do-help{{if index .Errors "things_i_like_to_do"}} things_i_like_to_do-error{{end}}"{{if index .Errors "things_i_like_to_do"}} aria-invalid="true"{{end}} data-autosize>{{.Form.ThingsILikeToDo}}</textarea>
+        <p class="help" id="things_i_like_to_do-help">Hobbies and interests, so that others can find something in common.</p>
+        {{with index .Errors "things_i_like_to_do"}}<p class="field-error" id="things_i_like_to_do-error">{{.}}</p>{{end}}
+    </div>
+
+    <div class="form-actions">
+        <a class="btn btn-ghost" href="/profile">Cancel</a>
+        <button class="btn btn-primary" type="submit">Save changes</button>
+    </div>
+</form>
+{{end}}

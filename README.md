@@ -1,71 +1,63 @@
-# FD Service
+# Goals Hub
 
-"Goals", a small social site for sharing life goals, taken from development to
-production on AWS. Users sign in with Google, post updates about their
-aspirations, and like, comment on, and follow each other. Built with Go,
-PostgreSQL, and server-rendered HTML, and deployed with Docker, GitHub
-Actions, Amazon ECR, and Terraform for Amazon ECS, RDS, and CloudFront.
+A small social site for sharing life goals. People sign in with Google, write down their
+aspirations, post progress updates, and cheer, comment on, and follow each other. It is a Go
+web application with server-rendered pages and PostgreSQL, packaged as a 22 MB container image,
+with Terraform for running it on AWS and GitHub Actions for CI.
 
-The Go application comes from the Frontend Masters course
-[Fullstack Deployment: From Containers to Production AWS](https://frontendmasters.com/courses/fullstack-deployment).
-This repository holds my work through the course: the container image, the CI
-pipeline, and the AWS infrastructure.
+![The Goals Hub homepage](docs/screenshots/overview.png)
 
-The [project guide](docs/fd-service.md) describes the scope, architecture,
-routes, data model, and deployment. The
-[development plan](docs/development-plan.md) lists known issues and next steps.
+![An update with its comments](docs/screenshots/thread.png)
+
+- **Go 1.26**, standard `net/http` with the Go 1.22 router, `html/template`, `log/slog`.
+- **PostgreSQL** through `database/sql` and `lib/pq`, migrations with goose built into the binary.
+- **Security**: encrypted and signed session cookie, OAuth state check, same-origin protection
+  for every state-changing request, strict Content-Security-Policy, no raw errors shown to users.
+- **Tests**: unit tests, handler tests with `httptest`, and PostgreSQL integration tests; about 90% coverage.
+- **Delivery**: multi-stage Docker build to a distroless non-root image, Docker Compose,
+  GitHub Actions (lint, test, image smoke test, opt-in publish and deploy), Terraform for
+  ECS on EC2 Spot, RDS, and CloudFront.
+
+The [project guide](docs/goals-hub.md) describes the architecture, routes, and data model.
 
 ## Install
 
-Requirements:
-
-- Go 1.24 or later.
-- [Docker Engine](https://docs.docker.com/engine/) with the Compose plugin, to
-  run PostgreSQL. The Compose file uses host networking, which Docker Desktop
-  supports only after you turn on **Enable host networking** under
-  **Settings > Resources > Network**.
-- [goose](https://github.com/pressly/goose) for migrations:
-  `go install github.com/pressly/goose/v3/cmd/goose@latest`. If the shell
-  can't find `goose`, add `$HOME/go/bin` to your `PATH`.
+- [Go](https://go.dev/dl/) 1.26 or later.
+- [Docker](https://docs.docker.com/engine/) with the Compose plugin, for PostgreSQL and the image.
 - A Google OAuth client:
-  1. In the [Google Cloud Console](https://console.cloud.google.com/apis/credentials),
-     go to **APIs & Services > Credentials** and create an **OAuth client ID**
-     of type **Web application**. Set up the consent screen if asked.
-  2. Add `http://localhost:8080/auth/google/callback` to **Authorized redirect
-     URIs**.
-  3. Copy the client ID and client secret for the next step.
+  1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), go to
+     **APIs & Services > Credentials** and create an **OAuth client ID** of type **Web application**.
+  2. Add `http://localhost:8080/auth/google/callback` to **Authorized redirect URIs**.
+  3. Keep the client ID and client secret for the next step.
 
 ## Quick start
 
-Start PostgreSQL, set your settings, and create the tables:
-
 ```sh
-make up
 cp .env.example .env
 ```
 
-Fill in `.env`:
+Fill in `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `SESSION_SECRET` in `.env`
+(`openssl rand -base64 48` makes a good secret). Then run everything in Docker:
 
 ```sh
-export GOOGLE_CLIENT_ID=<your client ID>
-export GOOGLE_CLIENT_SECRET=<your client secret>
-export GOOGLE_REDIRECT_URL=http://localhost:8080/auth/google/callback
-export POSTGRES_URL=postgres://postgres:password@localhost:5432/postgres?sslmode=disable
-export GOOSE_DRIVER=postgres
-export GOOSE_DBSTRING=$POSTGRES_URL
+make up
 ```
 
-Load it, run the migrations, and start the app:
+Open [http://localhost:8080](http://localhost:8080) and sign in with Google. To see the site
+with demo people and updates first, run `make seed`. If port 8080 is taken, set `APP_PORT` in
+`.env` and use the same port in `GOOGLE_REDIRECT_URL`.
+
+To work on the code, run only the database and start the app yourself:
 
 ```sh
-source .env
-make migrate
-make start
+make db migrate run
 ```
 
-Open [http://localhost:8080](http://localhost:8080) and sign in with Google.
-To make yourself an administrator, open a database shell with
-`docker compose exec postgres psql -U postgres` and run:
+To make yourself an administrator, who can ban users from their profile page:
+
+```sh
+make psql
+```
 
 ```sql
 INSERT INTO administrators (email, username)
@@ -74,61 +66,56 @@ SELECT email, username FROM users WHERE email = 'you@example.com';
 
 ## Commands
 
+Run `make` to list every task.
+
 | Command | What it does |
 | --- | --- |
-| `make up` | Recreate the local PostgreSQL container, deleting its data |
-| `make down` | Stop PostgreSQL and delete its data |
-| `make migrate` | Apply the migrations in `app/migrations/` |
-| `make migrate-status` | Show which migrations have run |
-| `make build` | Build the `goals` binary |
-| `make start` | Build and run the app on port 8080 |
-| `make build-image` | Build the Docker image for `linux/amd64` |
-| `make build-image-push` | Sign in to Amazon ECR, then build and push the image tagged with the commit SHA |
-| `make build-image-migrate` | Wait for the database, then run the migrations from inside the image |
-| `make BUILD_TAG=staging build-image-promote` | Tag the commit's image as `staging` and push the tag |
-
-The image commands need AWS credentials and the account and region set at the
-top of the `Makefile`.
+| `make up` / `make down` | Start or stop PostgreSQL, the migrations, and the app in Docker |
+| `make reset` | Stop everything and delete the database volume |
+| `make db` | Start only PostgreSQL |
+| `make migrate` / `make migrate-status` | Apply or list the database migrations |
+| `make seed` | Replace the local data with demo data |
+| `make run` | Run the server with `go run` |
+| `make test` | Run the tests that need no database |
+| `make test-integration` | Run all tests, including the PostgreSQL ones (needs `make db`) |
+| `make cover` | Write `coverage.out` and print the total |
+| `make lint` | Run golangci-lint, through Docker if it isn't installed |
+| `make tf-check` | Check the Terraform through Docker: format, validate, mocked plan |
+| `make publish` / `make promote` / `make deploy` | Push the image to ECR, tag it for `staging`, and deploy it (needs AWS) |
 
 ## Deployment
 
-On every push to `main` and every pull request,
-[GitHub Actions](.github/workflows/build-and-deploy.yaml) builds the image,
-pushes it to Amazon ECR, starts PostgreSQL, and runs the migrations from the
-image. The workflow needs the repository secrets `AWS_ACCESS_KEY_ID` and
-`AWS_SECRET_ACCESS_KEY` and the variable `AWS_DEFAULT_REGION`.
-
-The AWS infrastructure is written in Terraform on the
-[`workshop`](https://github.com/adkham01/fd-service/tree/workshop) branch: a
-VPC with a bastion host, PostgreSQL on RDS, an ECS cluster on EC2 Spot
-instances behind an internal load balancer and CloudFront, and the service with
-its secrets in SSM Parameter Store. Merging it into `main` and turning on the
-deploy job are steps 3 and 5 of the
-[development plan](docs/development-plan.md).
+[`terraform/`](terraform/README.md) builds a `staging` environment on AWS: a VPC, an RDS
+PostgreSQL database, an ECS cluster on Spot instances behind an internal load balancer, and a
+CloudFront distribution that serves the site over HTTPS. [`ci.yaml`](.github/workflows/ci.yaml)
+checks every pull request. Publishing the image and deploying it are off until you set the
+repository variables `PUBLISH_IMAGE` and `DEPLOY_ENABLED`, so a push never changes AWS by accident.
 
 ## When something goes wrong
 
 | You see | It means |
 | --- | --- |
-| `GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URL environment variables must be set` | `.env` isn't loaded; run `source .env` in this terminal |
-| `POSTGRES_URL environment variable must be set` | Same as above, or `POSTGRES_URL` is missing from `.env` |
-| `connection refused` on startup | PostgreSQL isn't running; run `make up`. On Docker Desktop, turn on host networking |
-| `relation "users" does not exist` | The migrations haven't run; run `make migrate` |
-| Google shows `redirect_uri_mismatch` | The redirect URI in the Google client doesn't match `GOOGLE_REDIRECT_URL` exactly |
-| `goose: command not found` | Add `$HOME/go/bin` to your `PATH` |
-| `address already in use` | Another process uses port 8080; the port can't be changed yet |
+| `invalid configuration: missing environment variables: ...` | `.env` isn't filled in. `make run` and Docker Compose read it; with plain `go run`, export the variables first |
+| `SESSION_SECRET must be at least 32 characters` | Generate one with `openssl rand -base64 48` |
+| `connect to database` fails on start | PostgreSQL isn't running. Run `make db` |
+| `relation "users" does not exist` | The migrations haven't run. Run `make migrate` |
+| Google shows `redirect_uri_mismatch` | The redirect URI in the Google client must match `GOOGLE_REDIRECT_URL` exactly, port included |
+| `port is already allocated` or `address already in use` | Another program uses port 8080. Set `APP_PORT` (Docker) or `PORT` (`make run`) in `.env` and change the port in `GOOGLE_REDIRECT_URL` too |
+| Database tests are skipped | Set `TEST_DATABASE_URL`, or run `make test-integration` |
 
 ## Develop
 
 | Path | What |
 | --- | --- |
-| `main.go` | The whole app: configuration, OAuth, sessions, routes, and handlers |
-| `templates/` | HTML pages |
-| `static/` | CSS and JavaScript |
-| `app/migrations/` | goose SQL migrations |
-| `Dockerfile` | Two-stage image with the app, goose, and the migrations |
-| `docker-compose.yml` | Local PostgreSQL |
-| `Makefile` | Build, image, migration, and local database commands |
-| `.github/workflows/` | CI that builds, pushes, and migration-tests the image |
-| `docs/fd-service.md` | Scope, architecture, routes, data model, and deployment |
-| `docs/development-plan.md` | Known issues and planned steps |
+| `cmd/goals-hub/` | The binary: `serve`, `migrate`, and `healthcheck` commands |
+| `internal/config/` | Settings from environment variables |
+| `internal/model/` | Data types and the logic that needs no database: comment trees, paging, profile validation |
+| `internal/store/` | All SQL, and the migration runner |
+| `internal/auth/` | Google sign-in and the session cookie |
+| `internal/handler/` | Routes, middleware, and page handlers |
+| `internal/view/` | Template rendering and static files |
+| `web/` | Templates, CSS, JavaScript: embedded in the binary |
+| `migrations/` | goose SQL migrations, embedded in the binary |
+| `terraform/` | AWS infrastructure |
+| `scripts/` | `seed.sql` and `deploy.sh` |
+| `docs/` | The project guide |

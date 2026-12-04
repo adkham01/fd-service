@@ -64,9 +64,9 @@ type server struct {
 
 const (
 	profilePageSize = 5
-	homeUsers       = 50
+	homeUsers       = 12
 	homeUpdates     = 5
-	browseUsers     = 50
+	browseUsers     = 60
 	browseUpdates   = 20
 	maxContentRunes = 2000
 )
@@ -84,9 +84,9 @@ func New(d Deps) (http.Handler, error) {
 	rt.handleFunc("GET", "/browse", s.browse)
 	rt.handleFunc("GET", "/users/{username}", s.publicProfile)
 	rt.handleFunc("GET", "/update/{id}", s.permalink)
-	rt.handleFunc("GET", "/terms", s.staticPage("terms"))
-	rt.handleFunc("GET", "/privacy", s.staticPage("privacy"))
-	rt.handleFunc("GET", "/community-guidelines", s.staticPage("guidelines"))
+	rt.handleFunc("GET", "/terms", s.staticPage("terms", "Terms of Use"))
+	rt.handleFunc("GET", "/privacy", s.staticPage("privacy", "Privacy Policy"))
+	rt.handleFunc("GET", "/community-guidelines", s.staticPage("guidelines", "Community Guidelines"))
 	rt.handleFunc("GET", "/healthz", s.healthz)
 	rt.handle("GET", "/static/", s.Views.StaticHandler())
 
@@ -133,76 +133,4 @@ func New(d Deps) (http.Handler, error) {
 	h = s.recoverPanics(h)
 	h = withRequestID(h)
 	return h, nil
-}
-
-// Page data. The field names are the ones the templates use.
-
-type homeView struct {
-	UserLoggedIn  bool
-	RecentUsers   []model.UserSummary
-	RecentUpdates []model.Update
-}
-
-type browseView struct {
-	UserLoggedIn  bool
-	Users         []model.UserSummary
-	RecentUpdates []model.Update
-}
-
-// ProfileView is the data of a profile page.
-type ProfileView struct {
-	User            model.User
-	Updates         []model.Update
-	IsFollowing     bool
-	FollowerCount   int
-	RecentFollowers []model.Follower
-	CurrentPage     int
-	TotalPages      int
-	PreviousPage    int
-	NextPage        int
-}
-
-type publicProfileView struct {
-	ProfileView
-	IsOwnProfile bool
-	IsLoggedIn   bool
-	IsAdmin      bool
-	IsBanned     bool
-}
-
-type updateView struct {
-	Update          model.Update
-	Comments        []CommentNode
-	TotalComments   int
-	IsAuthenticated bool
-}
-
-// CommentNode is a comment plus what its template needs to draw the reply form.
-type CommentNode struct {
-	UpdateID        int
-	IsAuthenticated bool
-	Comment         *model.Comment
-}
-
-// Child returns the node for one of the comment's replies.
-func (n CommentNode) Child(c *model.Comment) CommentNode {
-	n.Comment = c
-	return n
-}
-
-type profileEditView struct {
-	User         model.User
-	ErrorMessage string
-}
-
-type editUpdateView struct {
-	UpdateID int
-	Content  string
-}
-
-type errorView struct {
-	Status    int
-	Heading   string
-	Message   string
-	RequestID string
 }

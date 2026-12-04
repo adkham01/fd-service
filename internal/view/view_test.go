@@ -13,12 +13,16 @@ import (
 
 func testFS() fstest.MapFS {
 	return fstest.MapFS{
-		"templates/pages/hello.html":  {Data: []byte(`<p>Hello {{.Name}}</p>`)},
-		"templates/pages/broken.html": {Data: []byte(`<p>{{.Missing}}</p>`)},
-		"static/css/site.css":         {Data: []byte(`body{color:red}`)},
-		"static/js/app.js":            {Data: []byte(`console.log(1)`)},
+		"templates/layout.html":        {Data: []byte(`<html><title>{{.Title}}</title>{{template "header" .}}<main>{{template "content" .}}</main></html>`)},
+		"templates/partials/head.html": {Data: []byte(`{{define "header"}}<header>{{static "css/site.css"}}</header>{{end}}`)},
+		"templates/pages/hello.html":   {Data: []byte(`{{define "content"}}<p>Hello {{.Name}}</p>{{end}}`)},
+		"templates/pages/broken.html":  {Data: []byte(`{{define "content"}}<p>{{.Missing}}</p>{{end}}`)},
+		"static/css/site.css":          {Data: []byte(`body{color:red}`)},
+		"static/js/app.js":             {Data: []byte(`console.log(1)`)},
 	}
 }
+
+type data struct{ Title, Name string }
 
 func TestNewParsesTheEmbeddedTemplates(t *testing.T) {
 	r, err := view.New(web.FS)
@@ -26,9 +30,9 @@ func TestNewParsesTheEmbeddedTemplates(t *testing.T) {
 		t.Fatalf("the embedded templates don't parse: %v", err)
 	}
 
-	pages := strings.Join(r.Pages(), ",")
+	pages := "," + strings.Join(r.Pages(), ",") + ","
 	for _, want := range []string{"home", "browse", "profile", "public_profile", "profile_edit", "update", "edit_update", "error", "terms", "privacy", "guidelines"} {
-		if !strings.Contains(","+pages+",", ","+want+",") {
+		if !strings.Contains(pages, ","+want+",") {
 			t.Errorf("page %q is missing; pages: %s", want, pages)
 		}
 	}
@@ -36,7 +40,7 @@ func TestNewParsesTheEmbeddedTemplates(t *testing.T) {
 
 func TestNewFailsOnATemplateSyntaxError(t *testing.T) {
 	fsys := testFS()
-	fsys["templates/pages/bad.html"] = &fstest.MapFile{Data: []byte(`{{if}}`)}
+	fsys["templates/pages/bad.html"] = &fstest.MapFile{Data: []byte(`{{define "content"}}{{if}}{{end}}`)}
 
 	_, err := view.New(fsys)
 
@@ -61,14 +65,14 @@ func TestPagesAreSorted(t *testing.T) {
 	}
 }
 
-func TestRenderWritesTheStatusAndTheEscapedPage(t *testing.T) {
+func TestRenderPutsThePageInTheLayoutAndEscapesData(t *testing.T) {
 	r, err := view.New(testFS())
 	if err != nil {
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
 
-	err = r.Render(rec, http.StatusTeapot, "hello", map[string]string{"Name": "<b>Ada</b>"})
+	err = r.Render(rec, http.StatusTeapot, "hello", data{Title: "Greeting", Name: "<b>Ada</b>"})
 
 	if err != nil {
 		t.Fatalf("Render: %v", err)
@@ -79,8 +83,33 @@ func TestRenderWritesTheStatusAndTheEscapedPage(t *testing.T) {
 	if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
 		t.Errorf("Content-Type = %q", ct)
 	}
-	if got := rec.Body.String(); got != `<p>Hello &lt;b&gt;Ada&lt;/b&gt;</p>` {
-		t.Errorf("body = %q, want the name HTML-escaped", got)
+	body := rec.Body.String()
+	for _, want := range []string{"<title>Greeting</title>", "<header>", "<p>Hello &lt;b&gt;Ada&lt;/b&gt;</p>"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body %q does not contain %q", body, want)
+		}
+	}
+}
+
+func TestStaticURLsCarryAContentHash(t *testing.T) {
+	r, err := view.New(testFS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := httptest.NewRecorder()
+	_ = r.Render(first, http.StatusOK, "hello", data{})
+
+	changed := testFS()
+	changed["static/css/site.css"] = &fstest.MapFile{Data: []byte(`body{color:blue}`)}
+	r2, _ := view.New(changed)
+	second := httptest.NewRecorder()
+	_ = r2.Render(second, http.StatusOK, "hello", data{})
+
+	if !strings.Contains(first.Body.String(), "/static/css/site.css?v=") {
+		t.Errorf("no versioned URL in %q", first.Body.String())
+	}
+	if first.Body.String() == second.Body.String() {
+		t.Error("the URL did not change when the file changed")
 	}
 }
 
@@ -91,7 +120,7 @@ func TestRenderWritesNothingWhenTheTemplateFails(t *testing.T) {
 	}
 	rec := httptest.NewRecorder()
 
-	err = r.Render(rec, http.StatusOK, "broken", struct{ Name string }{"x"})
+	err = r.Render(rec, http.StatusOK, "broken", data{})
 
 	if err == nil {
 		t.Fatal("Render did not report the template error")
@@ -111,28 +140,30 @@ func TestRenderRejectsAnUnknownPage(t *testing.T) {
 	}
 }
 
-func TestStaticHandlerServesFilesWithTheRightType(t *testing.T) {
+func TestStaticHandlerServesFilesWithTheRightTypeAndCacheHeader(t *testing.T) {
 	r, err := view.New(testFS())
 	if err != nil {
 		t.Fatal(err)
 	}
 	h := r.StaticHandler()
 
-	for path, wantType := range map[string]string{
-		"/static/css/site.css": "text/css",
-		"/static/js/app.js":    "text/javascript",
-	} {
+	tests := []struct{ path, wantType, wantCache string }{
+		{"/static/css/site.css", "text/css", "max-age=3600"},
+		{"/static/js/app.js", "text/javascript", "max-age=3600"},
+		{"/static/css/site.css?v=abc123", "text/css", "immutable"},
+	}
+	for _, tt := range tests {
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.path, nil))
 
 		if rec.Code != http.StatusOK {
-			t.Errorf("GET %s = %d, want 200", path, rec.Code)
+			t.Errorf("GET %s = %d, want 200", tt.path, rec.Code)
 		}
-		if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, wantType) {
-			t.Errorf("GET %s Content-Type = %q, want %s", path, ct, wantType)
+		if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, tt.wantType) {
+			t.Errorf("GET %s Content-Type = %q, want %s", tt.path, ct, tt.wantType)
 		}
-		if cc := rec.Header().Get("Cache-Control"); !strings.Contains(cc, "max-age") {
-			t.Errorf("GET %s has no cache header (%q)", path, cc)
+		if cc := rec.Header().Get("Cache-Control"); !strings.Contains(cc, tt.wantCache) {
+			t.Errorf("GET %s Cache-Control = %q, want %s", tt.path, cc, tt.wantCache)
 		}
 	}
 }
