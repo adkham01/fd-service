@@ -24,7 +24,7 @@ jobs:
 
       - name: Pull latest for cache
         run: |
-          docker pull 770687576651.dkr.ecr.us-east-1.amazonaws.com/fd-service-us-east-1:latest || true
+          docker pull 123456789012.dkr.ecr.us-east-1.amazonaws.com/fd-service-us-east-1:latest || true
 
       - name: Build and push
         run: make build-image-push

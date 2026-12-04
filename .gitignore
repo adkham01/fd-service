@@ -1,41 +1,26 @@
-.go
+# Build output
+/bin/
+/goals
+/goals-hub
+*.exe
+*.test
+*.out
+coverage.*
 
-# IDE-specific files
+# Local settings and secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Editors and operating systems
+.idea/
 .vscode/
-*.idea
-
-# OS-specific files
+*.swp
 .DS_Store
 Thumbs.db
 
-# If you prefer the allow list template instead of the deny list, see community template:
-# https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
-#
-# Binaries for programs and plugins
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-
-# Test binary, built with `go test -c`
-*.test
-
-# Output of the go coverage tool, specifically when used with LiteIDE
-*.out
-
-# Dependency directories (remove the comment below to include it)
-# vendor/
-
-# Go workspace file
+# Logs and scratch files
+*.log
+notes.txt
 go.work
 go.work.sum
-
-# env file
-.env
-
-# Logs
-*.log
-
-# Notes
-notes.txt

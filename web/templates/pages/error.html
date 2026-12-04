@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Status}} {{.Heading}} - goals</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <div class="logo">
+                <a href="/" class="logo-link">goals (beta)</a>
+            </div>
+        </nav>
+    </header>
+
+    <main>
+        <h1>{{.Status}} {{.Heading}}</h1>
+        <p>{{.Message}}</p>
+        <p><a href="/">Back to the homepage</a></p>
+        {{if .RequestID}}<p><small>Reference: {{.RequestID}}</small></p>{{end}}
+    </main>
+</body>
+</html>
