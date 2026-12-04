@@ -1,5 +1,5 @@
-MIGRATION_DIR := "app/migrations"
-AWS_ACCOUNT_ID := 770687576651
+MIGRATION_DIR := "migrations"
+AWS_ACCOUNT_ID := 123456789012
 AWS_DEFAULT_REGION := us-east-1
 AWS_ECR_DOMAIN := $(AWS_ACCOUNT_ID).dkr.ecr.$(AWS_DEFAULT_REGION).amazonaws.com
 GIT_SHA := $(shell git rev-parse HEAD)
@@ -11,7 +11,7 @@ DOCKERIZE_URL := tcp://$(if $(DOCKERIZE_HOST),$(DOCKERIZE_HOST):5432,localhost:5
 .DEFAULT_GOAL := build
 
 build:
-	go build -o ./goals main.go
+	go build -o ./bin/goals-hub ./cmd/goals-hub
 
 build-image:
 	docker buildx build \
@@ -97,4 +97,4 @@ migrate-validate:
 	goose -dir "$(MIGRATION_DIR)" validate
 
 start: build
-	./goals
+	./bin/goals-hub
