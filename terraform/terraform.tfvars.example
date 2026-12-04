@@ -1,0 +1,5 @@
+# Copy this file to terraform.tfvars (it is git-ignored) and adjust the values.
+
+# Your public IP address, so that you can SSH to the bastion host.
+# Find it with: curl -s https://checkip.amazonaws.com
+bastion_ingress = ["203.0.113.7/32"]

@@ -24,3 +24,14 @@ Thumbs.db
 notes.txt
 go.work
 go.work.sum
+
+# Terraform: never commit state, plans or variable values. The lock file is committed.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example
+crash.log
+override.tf
+override.tf.json
