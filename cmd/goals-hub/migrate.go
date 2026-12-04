@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"io"
+	"os"
 	"time"
 
 	"github.com/adkham01/goals-hub/internal/config"
@@ -24,7 +26,11 @@ func migrate(ctx context.Context, getenv func(string) string, args []string, out
 	if err != nil {
 		return err
 	}
-	defer db.Close()
+	defer func(db *sql.DB) {
+		if err := db.Close(); err != nil {
+			fmt.Fprintf(os.Stderr, "goals-hub: close the database: %v\n", err)
+		}
+	}(db)
 
 	if len(args) == 1 {
 		states, err := store.MigrationStatus(ctx, db)

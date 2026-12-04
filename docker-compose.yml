@@ -1,13 +1,58 @@
+# Runs the whole site locally: PostgreSQL, the database migrations, and the app.
+#
+#   cp .env.example .env     # then fill in the Google credentials and SESSION_SECRET
+#   docker compose up --build
+#
+# The site is at http://localhost:8080. To run only the database and start the app yourself
+# with `make run`, use `make db`.
+
+name: goals-hub
+
+x-app: &app
+  build: .
+  image: goals-hub:local
+  environment: &app-environment
+    # The container reaches the database by service name, whatever POSTGRES_URL says in .env.
+    POSTGRES_URL: postgres://postgres:${POSTGRES_PASSWORD:-password}@postgres:5432/postgres?sslmode=disable
+
 services:
   postgres:
-    image: postgres:alpine
+    image: postgres:17-alpine
     environment:
-      POSTGRES_PASSWORD: password 
-    network_mode: host
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Applies the migrations once and exits, so the app never starts on an old schema.
+  migrate:
+    <<: *app
+    command: ["migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *app-environment
+      PORT: "8080"
+    ports:
+      # If port 8080 is taken, set APP_PORT in .env and use the same port in GOOGLE_REDIRECT_URL.
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
 
 volumes:
   postgres:

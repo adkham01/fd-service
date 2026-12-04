@@ -2,11 +2,13 @@
 package testdb
 
 import (
+	"context"
+	"crypto/rand"
 	"database/sql"
 	"fmt"
-	"math/rand/v2"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 
 	_ "github.com/lib/pq" // registers the "postgres" driver
@@ -31,13 +33,14 @@ func DSN(t testing.TB) string {
 	if err != nil {
 		t.Fatalf("open the test database: %v", err)
 	}
-	schema := fmt.Sprintf("test_%d_%d", os.Getpid(), rand.Uint32())
-	if _, err := admin.Exec("CREATE SCHEMA " + schema); err != nil {
+	schema := fmt.Sprintf("test_%d_%s", os.Getpid(), strings.ToLower(rand.Text()[:10]))
+	ctx := context.Background()
+	if _, err := admin.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
 		_ = admin.Close()
 		t.Fatalf("create schema %s: %v", schema, err)
 	}
 	t.Cleanup(func() {
-		_, _ = admin.Exec("DROP SCHEMA " + schema + " CASCADE")
+		_, _ = admin.ExecContext(ctx, "DROP SCHEMA "+schema+" CASCADE")
 		_ = admin.Close()
 	})
 

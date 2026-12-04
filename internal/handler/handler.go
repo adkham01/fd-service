@@ -125,7 +125,7 @@ func New(d Deps) (http.Handler, error) {
 		s.fail(w, r, http.StatusForbidden, "This request came from another site and was blocked.")
 	}))
 
-	var h http.Handler = rt.build()
+	h := rt.build()
 	h = limitBody(h)
 	h = csrf.Handler(h)
 	h = s.securityHeaders(h)
